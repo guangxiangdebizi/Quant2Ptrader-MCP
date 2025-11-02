@@ -250,27 +250,65 @@ const apiMappings = [
 
 ## 🤝 API差异说明
 
-### 完全兼容的API
+### ✅ 完全兼容的API
 
 以下聚宽API在Ptrade中完全兼容，无需修改：
 
 - `initialize(context)` - 初始化函数
 - `handle_data(context, data)` - 数据处理函数
-- `order()`, `order_target()`, `order_value()` - 下单函数
+- `order()`, `order_target()`, `order_value()`, `order_target_value()` - 下单函数
 - `set_benchmark()` - 设置基准
-- `set_commission()` - 设置手续费
+- `set_slippage()` - 设置滑点
 - `get_price()` - 获取价格数据
-- `context.portfolio` - 账户信息
+- `get_fundamentals()` - 获取财务数据
+- `context.portfolio.total_value` - 总资产
+- `context.portfolio.available_cash` - 可用资金
+- `context.portfolio.market_value` - 持仓市值
 
-### 需要修改的部分
+### 🔄 自动转换的API（关键差异）
 
-- **导入语句**：`from jqdata import *` → `from ptrade.api import *`
+转换工具会自动处理以下API差异：
 
-### 需要注意的API
+#### 导入模块
+- `from jqdata import *` → `from ptrade.api import *`
+- `import jqdata` → `import ptrade`
 
-- `run_daily()`, `run_weekly()`, `run_monthly()` - 定时任务（语法基本相同，需确认时间参数）
-- `get_index_stocks()` - 获取指数成分股（需确认参数格式）
-- `get_fundamentals()` - 财务数据查询（需确认查询语法）
+#### 日志函数 ⭐
+- `log.info()` → `log()`
+- `log.debug()` → `log()`
+- `log.warn()` → `log()`
+- `log.error()` → `log()`
+
+#### 持仓访问 ⭐
+- `context.portfolio.positions` → `get_positions()`
+- `context.portfolio.positions[stock]` → `get_position(stock)`
+
+#### 历史数据获取
+- `attribute_history()` → `get_history()`
+- `history()` → `get_history()`
+
+#### 行情数据
+- `get_current_data()` → `get_snapshot()`
+
+#### 市场数据
+- `get_all_securities()` → `get_market_list()`
+
+#### 手续费设置
+- `set_order_cost()` → `set_commission()`
+
+#### 交易函数
+- `order_target_percent()` → `order_target_value()` ⚠️ 需手动计算金额
+
+#### 定时任务
+- `run_weekly()` → `run_daily()` ⚠️ 需添加日期判断
+- `run_monthly()` → `run_daily()` ⚠️ 需添加日期判断
+
+### ⚠️ 需要注意的转换
+
+1. **按比例下单**：`order_target_percent()`已转换为`order_target_value()`，需要手动计算目标金额
+2. **定时任务**：`run_weekly/monthly`转换为`run_daily`后，需在函数内添加日期判断逻辑
+3. **财务数据查询**：`get_fundamentals()`在Ptrade中支持，但查询语法可能需要微调
+4. **日期时间参数**：建议使用字符串格式，符合Ptrade要求
 
 ## 📦 发布到npm
 

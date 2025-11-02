@@ -1,6 +1,6 @@
 {
   "name": "quant2ptrader-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "MCP Server for converting JoinQuant strategies to Ptrade format",
   "type": "module",
   "bin": {
