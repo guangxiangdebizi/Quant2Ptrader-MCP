@@ -190,9 +190,9 @@ function convertJoinQuantToPtrade(code: string): ConversionResult {
   const changes: ConversionResult['changes'] = [];
   const warnings: string[] = [];
 
-  // API映射规则
+  // API映射规则 - 按优先级排序，特定模式优先匹配
   const apiMappings = [
-    // 导入模块
+    // ========== 导入模块 ==========
     {
       pattern: /from\s+jqdata\s+import\s+\*/g,
       replacement: 'from ptrade.api import *',
@@ -204,80 +204,181 @@ function convertJoinQuantToPtrade(code: string): ConversionResult {
       reason: '更新导入模块为Ptrade'
     },
     
-    // 回测设置
+    // ========== 日志函数（关键差异）==========
+    // 必须在其他模式之前匹配，确保正确转换
     {
-      pattern: /set_benchmark\(/g,
-      replacement: 'set_benchmark(',
-      reason: 'Ptrade兼容此API，无需修改'
+      pattern: /\blog\.info\s*\(/g,
+      replacement: 'log(',
+      reason: 'JoinQuant使用log.info()，Ptrade使用log()'
     },
     {
-      pattern: /set_option\(/g,
-      replacement: 'set_option(',
-      reason: 'Ptrade兼容此API，无需修改'
+      pattern: /\blog\.debug\s*\(/g,
+      replacement: 'log(',
+      reason: 'JoinQuant使用log.debug()，Ptrade使用log()'
     },
     {
-      pattern: /set_commission\(/g,
-      replacement: 'set_commission(',
-      reason: '设置手续费（Ptrade兼容）'
+      pattern: /\blog\.warn\s*\(/g,
+      replacement: 'log(',
+      reason: 'JoinQuant使用log.warn()，Ptrade使用log()'
     },
     {
-      pattern: /set_slippage\(/g,
-      replacement: 'set_slippage(',
-      reason: '设置滑点（Ptrade兼容）'
+      pattern: /\blog\.error\s*\(/g,
+      replacement: 'log(',
+      reason: 'JoinQuant使用log.error()，Ptrade使用log()'
     },
-
-    // 数据获取
+    
+    // ========== Context对象持仓访问（关键差异）==========
     {
-      pattern: /get_price\(/g,
-      replacement: 'get_price(',
-      reason: 'Ptrade兼容此API'
-    },
-    {
-      pattern: /attribute_history\(/g,
-      replacement: 'attribute_history(',
-      reason: '获取历史数据（Ptrade兼容）'
+      pattern: /context\.portfolio\.positions\[([^\]]+)\]/g,
+      replacement: 'get_position($1)',
+      reason: 'JoinQuant使用context.portfolio.positions[stock]，Ptrade使用get_position(stock)'
     },
     {
-      pattern: /get_fundamentals\(/g,
-      replacement: 'get_fundamentals(',
-      reason: '获取财务数据（Ptrade兼容）'
+      pattern: /context\.portfolio\.positions/g,
+      replacement: 'get_positions()',
+      reason: 'JoinQuant使用context.portfolio.positions，Ptrade使用get_positions()'
+    },
+    
+    // ========== 历史数据获取 ==========
+    {
+      pattern: /\battribute_history\s*\(/g,
+      replacement: 'get_history(',
+      reason: 'JoinQuant使用attribute_history()，Ptrade使用get_history()'
     },
     {
-      pattern: /get_current_data\(/g,
-      replacement: 'get_current_data(',
-      reason: '获取当前数据（Ptrade兼容）'
+      pattern: /\bhistory\s*\(/g,
+      replacement: 'get_history(',
+      reason: 'JoinQuant使用history()，Ptrade使用get_history()'
     },
-
-    // 交易相关
+    
+    // ========== 股票池和指数成分股 ==========
     {
-      pattern: /order\(/g,
+      pattern: /\bget_index_stocks\s*\(/g,
+      replacement: 'get_index_stocks(',
+      reason: '获取指数成分股（Ptrade兼容，需确认参数）'
+    },
+    {
+      pattern: /\bget_all_securities\s*\(/g,
+      replacement: 'get_market_list(',
+      reason: 'JoinQuant使用get_all_securities()，Ptrade使用get_market_list()'
+    },
+    
+    // ========== 交易相关函数 ==========
+    {
+      pattern: /\border_target_percent\s*\(/g,
+      replacement: 'order_target_value(',
+      reason: 'JoinQuant的order_target_percent在Ptrade中使用order_target_value实现'
+    },
+    {
+      pattern: /\border\s*\(/g,
       replacement: 'order(',
-      reason: '下单函数（Ptrade兼容）'
+      reason: '按数量下单（Ptrade兼容）'
     },
     {
-      pattern: /order_target\(/g,
+      pattern: /\border_target\s*\(/g,
       replacement: 'order_target(',
       reason: '目标持仓下单（Ptrade兼容）'
     },
     {
-      pattern: /order_value\(/g,
+      pattern: /\border_value\s*\(/g,
       replacement: 'order_value(',
       reason: '按金额下单（Ptrade兼容）'
     },
     {
-      pattern: /order_target_value\(/g,
+      pattern: /\border_target_value\s*\(/g,
       replacement: 'order_target_value(',
       reason: '目标金额下单（Ptrade兼容）'
     },
-
-    // Context对象
+    
+    // ========== 回测设置 ==========
     {
-      pattern: /context\.portfolio/g,
+      pattern: /\bset_benchmark\s*\(/g,
+      replacement: 'set_benchmark(',
+      reason: '设置基准（Ptrade兼容）'
+    },
+    {
+      pattern: /\bset_option\s*\(/g,
+      replacement: 'set_option(',
+      reason: '设置选项（Ptrade兼容）'
+    },
+    {
+      pattern: /\bset_commission\s*\(/g,
+      replacement: 'set_commission(',
+      reason: '设置手续费（Ptrade兼容）'
+    },
+    {
+      pattern: /\bset_slippage\s*\(/g,
+      replacement: 'set_slippage(',
+      reason: '设置滑点（Ptrade兼容）'
+    },
+    {
+      pattern: /\bset_order_cost\s*\(/g,
+      replacement: 'set_commission(',
+      reason: 'JoinQuant使用set_order_cost()，Ptrade使用set_commission()'
+    },
+    
+    // ========== 数据获取函数 ==========
+    {
+      pattern: /\bget_price\s*\(/g,
+      replacement: 'get_price(',
+      reason: '获取历史价格数据（Ptrade兼容）'
+    },
+    {
+      pattern: /\bget_fundamentals\s*\(/g,
+      replacement: 'get_fundamentals(',
+      reason: '获取财务数据（Ptrade兼容）'
+    },
+    {
+      pattern: /\bget_current_data\s*\(/g,
+      replacement: 'get_snapshot(',
+      reason: 'JoinQuant使用get_current_data()，Ptrade使用get_snapshot()'
+    },
+    
+    // ========== 定时任务 ==========
+    {
+      pattern: /\brun_daily\s*\(/g,
+      replacement: 'run_daily(',
+      reason: '按日运行（Ptrade兼容）'
+    },
+    {
+      pattern: /\brun_weekly\s*\(/g,
+      replacement: 'run_daily(',
+      reason: 'JoinQuant的run_weekly在Ptrade中用run_daily配合判断实现'
+    },
+    {
+      pattern: /\brun_monthly\s*\(/g,
+      replacement: 'run_daily(',
+      reason: 'JoinQuant的run_monthly在Ptrade中用run_daily配合判断实现'
+    },
+    
+    // ========== Context对象其他属性 ==========
+    {
+      pattern: /\bcontext\.current_dt\b/g,
+      replacement: 'context.current_dt',
+      reason: '当前时间（Ptrade兼容）'
+    },
+    {
+      pattern: /\bcontext\.portfolio\.total_value\b/g,
+      replacement: 'context.portfolio.total_value',
+      reason: '总资产（Ptrade兼容）'
+    },
+    {
+      pattern: /\bcontext\.portfolio\.available_cash\b/g,
+      replacement: 'context.portfolio.available_cash',
+      reason: '可用资金（Ptrade兼容）'
+    },
+    {
+      pattern: /\bcontext\.portfolio\.market_value\b/g,
+      replacement: 'context.portfolio.market_value',
+      reason: '持仓市值（Ptrade兼容）'
+    },
+    {
+      pattern: /\bcontext\.portfolio\b/g,
       replacement: 'context.portfolio',
       reason: '账户信息（Ptrade兼容）'
     },
     {
-      pattern: /context\.run_info/g,
+      pattern: /\bcontext\.run_info\b/g,
       replacement: 'context.run_info',
       reason: '运行信息（Ptrade兼容）'
     }
@@ -308,23 +409,76 @@ function convertJoinQuantToPtrade(code: string): ConversionResult {
     convertedLines.push(convertedLine);
   });
 
-  // 检测潜在的兼容性问题
+  // 检测潜在的兼容性问题和需要注意的部分
   const codeText = code.toLowerCase();
+  const convertedText = convertedLines.join('\n').toLowerCase();
   
-  if (codeText.includes('run_daily') || codeText.includes('run_weekly') || codeText.includes('run_monthly')) {
-    warnings.push('检测到定时任务函数（run_daily/weekly/monthly），Ptrade中语法基本相同，请确认时间参数格式');
+  // 检查run_weekly和run_monthly的转换
+  if (codeText.includes('run_weekly') || codeText.includes('run_monthly')) {
+    warnings.push('⚠️ 定时任务：run_weekly/run_monthly已转换为run_daily，需要在函数内添加日期判断逻辑');
   }
   
-  if (codeText.includes('get_index_stocks') || codeText.includes('get_all_securities')) {
-    warnings.push('检测到股票列表获取函数，Ptrade支持但可能需要确认参数格式');
+  // 检查持仓访问的转换
+  if (codeText.includes('context.portfolio.positions')) {
+    warnings.push('✅ 持仓访问：已将context.portfolio.positions转换为get_position()/get_positions()函数调用');
+  }
+  
+  // 检查日志函数的转换
+  if (codeText.includes('log.info') || codeText.includes('log.warn') || codeText.includes('log.error') || codeText.includes('log.debug')) {
+    warnings.push('✅ 日志函数：已将log.info()/warn()/error()/debug()统一转换为log()');
+  }
+  
+  // 检查历史数据函数
+  if (codeText.includes('attribute_history') || codeText.includes('history(')) {
+    warnings.push('✅ 历史数据：已将attribute_history()/history()转换为get_history()');
+  }
+  
+  // 检查get_current_data
+  if (codeText.includes('get_current_data')) {
+    warnings.push('✅ 行情快照：已将get_current_data()转换为get_snapshot()');
+  }
+  
+  // 检查get_all_securities
+  if (codeText.includes('get_all_securities')) {
+    warnings.push('✅ 证券列表：已将get_all_securities()转换为get_market_list()，请确认参数格式');
+  }
+  
+  // 检查order_target_percent
+  if (codeText.includes('order_target_percent')) {
+    warnings.push('⚠️ 按比例下单：order_target_percent已转换为order_target_value，需要手动计算目标金额');
+  }
+  
+  // 检查set_order_cost
+  if (codeText.includes('set_order_cost')) {
+    warnings.push('✅ 手续费设置：已将set_order_cost()转换为set_commission()');
+  }
+  
+  // 检查get_fundamentals的使用
+  if (codeText.includes('get_fundamentals')) {
+    warnings.push('📊 财务数据：get_fundamentals()在Ptrade中支持，但查询语法可能需要调整');
+  }
+  
+  // 检查get_index_stocks
+  if (codeText.includes('get_index_stocks')) {
+    warnings.push('📋 指数成分股：get_index_stocks()在Ptrade中支持，请确认参数格式');
+  }
+  
+  // 检查时间参数格式
+  if (codeText.includes('time=') || codeText.includes('date=')) {
+    warnings.push('⏰ 时间参数：请确认日期时间参数格式符合Ptrade要求（建议使用字符串格式）');
+  }
+  
+  // 检查数据频率参数
+  if (codeText.includes("'1d'") || codeText.includes('"1d"') || codeText.includes("'daily'") || codeText.includes('"daily"')) {
+    warnings.push('📈 数据频率：Ptrade支持多种频率（1d/1w/1m/5m/15m/30m/60m等），请确认参数正确');
   }
 
-  if (codeText.includes('log.info') || codeText.includes('log.warn')) {
-    warnings.push('检测到日志输出函数，Ptrade使用相同的log对象，无需修改');
-  }
-
+  // 总结性提示
   if (changes.length === 0) {
-    warnings.push('未检测到需要转换的API，代码可能已经是Ptrade格式或不包含常见API调用');
+    warnings.push('ℹ️ 未检测到需要转换的API调用，代码可能已经是Ptrade格式或使用了自定义函数');
+  } else {
+    warnings.push(`🎯 转换完成：共修改了${changes.length}处代码，请仔细检查转换结果`);
+    warnings.push('🧪 建议：在Ptrade平台上进行回测验证，确保策略逻辑正确');
   }
 
   return {
