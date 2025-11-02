@@ -1,0 +1,12 @@
+# 简单策略示例（txt格式）
+from jqdata import *
+
+def initialize(context):
+    set_benchmark('000300.XSHG')
+    log.info('策略初始化')
+
+def handle_data(context, data):
+    stock = '600000.XSHG'
+    order(stock, 100)
+    log.info('执行交易')
+

@@ -1,0 +1,31 @@
+# Source files
+src/
+tsconfig.json
+
+# Development files
+.env
+.env.*
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+coverage/
+*.test.ts
+*.spec.ts
+
+# Documentation drafts
+docs/
+
+# Git
+.git/
+.gitignore
+
+# Misc
+prompthere.txt
+test_*.py
+test_*.txt
+test_*.js
+

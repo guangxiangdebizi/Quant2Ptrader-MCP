@@ -1,0 +1,48 @@
+{
+  "name": "quant2ptrader-mcp",
+  "version": "1.1.0",
+  "description": "MCP Server for converting JoinQuant strategies to Ptrade format",
+  "type": "module",
+  "bin": {
+    "quant2ptrader-mcp": "./build/index.js",
+    "quant2ptrader-mcp-http": "./build/httpServer.js"
+  },
+  "files": [
+    "build"
+  ],
+  "scripts": {
+    "build": "tsc && node -e \"require('fs').chmodSync('build/index.js', '755'); try{require('fs').chmodSync('build/httpServer.js','755')}catch(e){}\"",
+    "prepare": "npm run build",
+    "watch": "tsc --watch",
+    "dev": "node build/httpServer.js",
+    "start:stdio": "node build/index.js",
+    "start:http": "node build/httpServer.js"
+  },
+  "keywords": [
+    "mcp",
+    "joinquant",
+    "ptrade",
+    "quant",
+    "trading",
+    "strategy-conversion"
+  ],
+  "author": "Xingyu Chen <guangxiangdebizi@gmail.com>",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/guangxiangdebizi/quant2ptrader-mcp.git"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "0.6.0",
+    "express": "^4.19.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.24",
+    "@types/express": "^4.17.21",
+    "@types/cors": "^2.8.17",
+    "typescript": "^5.3.3"
+  }
+}
+
